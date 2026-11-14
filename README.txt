@@ -30,43 +30,6 @@ PIPE TOPOLOGY
   at EOF. Server closes from_user[i][0] at EOF and to_user[i][1] when every
   user has finished sending. A stray inherited write end would prevent EOF.
 
-WIRE PROTOCOL (R4)
-  A message is one fixed-length, 132-byte frame:
-    byte 0      sender ID (1..3)
-    byte 1      receiver ID (1..3)
-    bytes 2-3   unsigned payload byte length, big-endian (0..128)
-    bytes 4-131 payload bytes followed by zero padding
-  write_exact() retries interrupted/partial writes. drain_frames() keeps
-  a per-pipe accumulator; it reads only the number of bytes still required
-  for the current frame, emits a frame precisely when all 132 bytes arrive,
-  and continues reading. It therefore works with fragmented or coalesced
-  pipe writes/reads. Received fields and sender identity are validated.
-
-SIGNALS (R5)
-  SIGRTMIN+0,+1,+2 notify server of a write/closure by users 1,2,3.
-  SIGRTMIN+3,+4,+5 notify users 1,2,3 of a write/closure by server.
-  Real-time signals queue instead of coalescing like standard signals.
-  install_handlers() blocks all six real-time signals and registers all
-  sigaction handlers BEFORE any fork(), so children inherit safe handlers.
-  Minimal handler increments volatile sig_atomic_t notification counters;
-  it does no I/O. Signals remain blocked while the loops drain the pipes;
-  sigsuspend() atomically unblocks and sleeps, avoiding lost-wakeup races.
-  Each message write is immediately followed by kill() to its receiver.
-  An additional kill() after closing a pipe wakes the reader for EOF.
-  Readers use O_NONBLOCK so they cannot block on one empty pipe while another
-  has work. All reads/writes check EINTR; waitpid() retries EINTR.
-
-RUBRIC LOCATION GUIDE
-  R1: Makefile; src/message_server.c; README.txt; ai_log.txt.
-  R2: main() fork loop and run_server() waitpid loop.
-  R3: main() pipe loop, run_user()/run_server() pipe-end close loops.
-  R4: encode_message(), decode_message(), write_exact(), drain_frames().
-  R5: notification_handler(), install_handlers(), notify(),
-      wait_for_notification(), set_nonblocking().
-  R6: run_user() after send loop; run_server() completed-EOF loop,
-      close()/notify() shutdown, waitpid() loop.
-  R7: messages[]; server_relay_frame(); print_sent(); print_message().
-
 TESTING
   tests/stress_test.py compares the complete line multiset, checks for
   exit code 0, and applies a timeout on every run. For additional verification

@@ -114,7 +114,6 @@ static void set_nonblocking(int fd)
     if (fcntl(fd, F_SETFL, flags | O_NONBLOCK) == -1) fail("fcntl set");
 }
 
-/* Fixed-size 132-byte frames: sender, receiver, big-endian length, text/padding. */
 static void encode_message(unsigned char frame[FRAME_SIZE], int from, int to,
                            const char *text)
 {
@@ -176,8 +175,6 @@ static void print_sent(int from, int to, const char *content)
 
 typedef void (*FrameCallback)(const unsigned char *, void *);
 
-/* Reads complete frames while available; never assumes read() aligns to write().
- * Returns 1 on EOF, 0 if the next read would block. */
 static int drain_frames(int fd, FrameReader *reader, FrameCallback callback, void *ctx)
 {
     for (;;) {
@@ -247,7 +244,7 @@ static void run_user(int me, Channels channels[USERS], pid_t server_pid,
         notify(server_pid, index);
     }
     close_checked(write_fd);
-    notify(server_pid, index); /* wake server to observe EOF, even with no data */
+    notify(server_pid, index); 
     for (;;) {
         if (drain_frames(read_fd, &reader, user_receive_frame, &me)) break;
         wait_for_notification(waiting);
@@ -300,7 +297,7 @@ static void run_server(Channels channels[USERS], pid_t children[USERS],
     }
     for (i = 0; i < USERS; ++i) {
         close_checked(channels[i].to_user[1]);
-        notify(children[i], USERS + i); /* wake user to observe EOF */
+        notify(children[i], USERS + i); 
     }
     for (i = 0; i < USERS; ++i) {
         int status;
@@ -323,7 +320,6 @@ int main(void)
     sigset_t blocked, waiting;
     int i;
 
-    /* All handlers are installed, and their signals blocked, BEFORE fork. */
     install_handlers(&blocked, &waiting);
     for (i = 0; i < USERS; ++i) {
         if (pipe(channels[i].from_user) == -1) fail("pipe from user");
