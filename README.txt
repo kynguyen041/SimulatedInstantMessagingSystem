@@ -1,5 +1,3 @@
-COMPSCI 230 - Process and Signal: Simulated Instant Messaging System
-
 BUILD / RUN
   make
   ./message_server
